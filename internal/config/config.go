@@ -15,10 +15,19 @@ const defaultAPIURL = "https://api.monday.com/v2"
 const defaultAPIVersion = "2026-07"
 
 // Config contains validated runtime configuration for the MCP server.
+// Credential sources reported by Config.TokenSource.
+const (
+	TokenSourceAPIToken  = "api_token"
+	TokenSourceOAuthFile = "oauth_token_file"
+	TokenSourceRequest   = "request_bearer"
+)
+
 type Config struct {
 	APIToken string
 	// OAuthTokenFile loads a per-user OAuth access token for stdio mode.
-	OAuthTokenFile       string
+	OAuthTokenFile string
+	// TokenSource names where the credential comes from (see TokenSource*).
+	TokenSource          string
 	Transport            string
 	HTTPHost             string
 	HTTPPort             int
@@ -104,13 +113,16 @@ func (env source) config() (Config, error) {
 	}
 
 	var token string
+	tokenSource := TokenSourceRequest
 	oauthTokenFile := strings.TrimSpace(env.get("MCP_OAUTH_TOKEN_FILE"))
 	if authMode == "env" {
+		tokenSource = TokenSourceAPIToken
 		token, err = env.token()
 		if err != nil && oauthTokenFile == "" {
 			return Config{}, err
 		}
 		if token == "" && oauthTokenFile != "" {
+			tokenSource = TokenSourceOAuthFile
 			token, err = oauth.LoadAccessTokenFile(oauthTokenFile)
 			if err != nil {
 				return Config{}, fmt.Errorf("OAuth token file: %w", err)
@@ -219,6 +231,7 @@ func (env source) config() (Config, error) {
 	return Config{
 		APIToken:                token,
 		OAuthTokenFile:          oauthTokenFile,
+		TokenSource:             tokenSource,
 		Transport:               transport,
 		HTTPHost:                host,
 		HTTPPort:                port,

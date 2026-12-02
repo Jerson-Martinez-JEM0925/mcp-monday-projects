@@ -52,16 +52,57 @@ región y scopes, nunca el secreto de cliente.
 Ejecuta el flujo desde la raíz del repositorio:
 
 ```bash
-make oauth-login
+make oauth-login         # navegador en la misma máquina
+make oauth-login-manual  # navegador en otra máquina: pega la URL de retorno
 make oauth-status
 make oauth-refresh
 make oauth-logout
 ```
 
-`make oauth-login` abre el navegador, genera `state` y PKCE, recibe el callback
-local, intercambia el código en `https://auth.monday.com/oauth_ms/oauth/token`
-y guarda el token para ese usuario. `make oauth-refresh` rota el refresh token;
-`make oauth-logout` revoca la autorización y elimina el archivo local.
+### Modo con listener local
+
+`make oauth-login` publica el callback solo en el loopback del host
+(`-p 127.0.0.1:8765:8765`); dentro del contenedor el CLI escucha en
+`0.0.0.0:8765` porque `MCP_OAUTH_CONTAINER_LISTEN=true`. Sin esa variable,
+`MCP_OAUTH_LISTEN_ADDR` solo acepta direcciones loopback y el CLI rechaza
+`0.0.0.0` o `::`. La URL de redirección siempre debe ser loopback.
+
+Abre `http://127.0.0.1:8765/`: la página local muestra el botón para continuar
+a monday.com y, al volver, confirma el resultado. El listener:
+
+- responde solo `GET` y `HEAD`, y solo al `Host` de la URL de redirección
+  (protección contra DNS rebinding);
+- envía `Content-Security-Policy` sin scripts ni recursos externos,
+  `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` y `Cache-Control: no-store`;
+- compara `state` en tiempo constante, ignora callbacks con `state` ajeno sin
+  cancelar el login y acepta un solo intercambio de código;
+- valida `iss` contra el servidor de autorización y termina al expirar
+  `MCP_OAUTH_CALLBACK_TIMEOUT` (5m por defecto, entre 1m y 30m).
+
+### Modo manual
+
+`make oauth-login-manual` (`mcp-monday-oauth login --manual`) no abre ningún
+puerto. Imprime la URL de autorización; después de aprobar, el navegador
+intenta abrir `http://127.0.0.1:8765/oauth/callback?...` y puede mostrar un
+error de conexión. Copia esa URL completa y pégala en la terminal. El CLI
+verifica esquema, host, ruta y `state` antes de canjear el código. El código
+es de un solo uso y el verificador PKCE vive solo en ese proceso: si el
+proceso termina, vuelve a empezar.
+
+### Renovación y estado
+
+El servidor renueva el token al arrancar cuando vence dentro de
+`MCP_OAUTH_REFRESH_WINDOW` (1h por defecto, entre 1m y 23h), siempre que
+`MCP_OAUTH_CLIENT_ID` y `MCP_OAUTH_CLIENT_SECRET` estén presentes y el
+directorio del token sea escribible. monday rota el refresh token, así que con
+un montaje de solo lectura la renovación se omite para no perder la
+autorización; en ese caso programa `make oauth-refresh`. Si `MONDAY_API_TOKEN`
+(o la variable nombrada por `MONDAY_API_TOKEN_ENV`) tiene valor, ese token gana
+y el archivo OAuth no se usa.
+
+La tool `oauth_status` y `mcp-monday-oauth status [--json]` muestran la fuente
+de la credencial, el vencimiento, los scopes y la región, nunca los valores del
+token. `status` termina con código 1 si no hay token o venció.
 
 Para usar el token con un MCP HTTP, el cliente debe enviar el access token como
 `Authorization: Bearer ...` en cada petición. Para stdio, configura
