@@ -6,6 +6,18 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **OAuth token exchange:** the authorization-code and refresh requests now send scalar JSON strings. Marshalling `url.Values` sent every field as an array and the Monday token endpoint rejected it with HTTP 400. Token endpoint errors now include the RFC 6749 error code without echoing `error_description` ([#86](https://github.com/jersonmartinez/mcp-monday-projects/issues/86)).
+
+### Added
+
+- **`MCP_OAUTH_CALLBACK_TIMEOUT`:** configurable wait for the browser callback (Go duration, 1m to 30m, default 5m).
+
+### Documentation
+
+- SETUP documents a named Docker volume for the OAuth token file when the daemon cannot see the user's home.
+
 ## [1.8.0] - 2026-11-27
 
 ### 🚀 Features
