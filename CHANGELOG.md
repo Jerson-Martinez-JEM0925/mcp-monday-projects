@@ -6,6 +6,21 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-03
+
+### 🚀 Features
+
+- **Add remote-friendly login, secure local page, startup refresh and oauth_status** by @Jerson-Martinez-JEM0925 in [#89](https://github.com/jersonmartinez/mcp-monday-projects/pull/89).
+
+### 📦 Release data
+
+- **Version:** `v1.9.0` (`minor` bump from `v1.8.1` — new user-facing capability).
+- **Compatibility:** ✅ backwards-compatible feature release.
+- **Source:** pull request [#89](https://github.com/jersonmartinez/mcp-monday-projects/pull/89); merge commit `b6824700a50a`.
+- **Compare:** [`v1.8.1...v1.9.0`](https://github.com/jersonmartinez/mcp-monday-projects/compare/v1.8.1...v1.9.0).
+- **Container image:** `ghcr.io/jersonmartinez/mcp-monday-projects:1.9.0` (also `ghcr.io/jersonmartinez/mcp-monday-projects:1.9` and `ghcr.io/jersonmartinez/mcp-monday-projects:latest`).
+- **Upgrade:** `docker pull ghcr.io/jersonmartinez/mcp-monday-projects:1.9.0`.
+
 ## [1.8.1] - 2026-12-03
 
 ### 🐛 Bug Fixes
