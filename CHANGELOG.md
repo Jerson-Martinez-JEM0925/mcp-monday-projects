@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-03
+
+### 🐛 Bug Fixes
+
+- **Send scalar JSON fields in token exchange** by @Jerson-Martinez-JEM0925 in [#87](https://github.com/jersonmartinez/mcp-monday-projects/pull/87).
+
 ### Fixed
 
 - **OAuth token exchange:** the authorization-code and refresh requests now send scalar JSON strings. Marshalling `url.Values` sent every field as an array and the Monday token endpoint rejected it with HTTP 400. Token endpoint errors now include the RFC 6749 error code without echoing `error_description` ([#86](https://github.com/jersonmartinez/mcp-monday-projects/issues/86)).
@@ -17,6 +23,16 @@ All notable changes are documented here. The format follows
 ### Documentation
 
 - SETUP documents a named Docker volume for the OAuth token file when the daemon cannot see the user's home.
+
+### 📦 Release data
+
+- **Version:** `v1.8.1` (`patch` bump from `v1.8.0` — corrected behavior).
+- **Compatibility:** ✅ backwards-compatible fix or maintenance release.
+- **Source:** pull request [#87](https://github.com/jersonmartinez/mcp-monday-projects/pull/87); merge commit `a05d7cec7dd9`.
+- **Scope:** includes curated changes that were accumulated under `[Unreleased]` before automation.
+- **Compare:** [`v1.8.0...v1.8.1`](https://github.com/jersonmartinez/mcp-monday-projects/compare/v1.8.0...v1.8.1).
+- **Container image:** `ghcr.io/jersonmartinez/mcp-monday-projects:1.8.1` (also `ghcr.io/jersonmartinez/mcp-monday-projects:1.8` and `ghcr.io/jersonmartinez/mcp-monday-projects:latest`).
+- **Upgrade:** `docker pull ghcr.io/jersonmartinez/mcp-monday-projects:1.8.1`.
 
 ## [1.8.0] - 2026-11-27
 
