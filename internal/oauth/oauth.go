@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -27,6 +28,10 @@ const (
 	defaultTokenURL     = "https://auth.monday.com/oauth_ms/oauth/token"
 	defaultRevokeURL    = "https://auth.monday.com/oauth_ms/oauth/revoke"
 	defaultRedirectURI  = "http://127.0.0.1:8765/oauth/callback"
+
+	defaultCallbackTimeout = 5 * time.Minute
+	minCallbackTimeout     = time.Minute
+	maxCallbackTimeout     = 30 * time.Minute
 )
 
 // Config contains public OAuth client settings and the local token-file path.
@@ -42,6 +47,8 @@ type Config struct {
 	TokenURL      string
 	RevocationURL string
 	HTTPClient    *http.Client
+	// CallbackTimeout bounds how long Login waits for the browser callback.
+	CallbackTimeout time.Duration
 }
 
 // Token is the OAuth 2.1 token pair stored for one user/account authorization.
@@ -85,6 +92,14 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 	}
 	if cfg.RevocationURL == "" {
 		cfg.RevocationURL = defaultRevokeURL
+	}
+	cfg.CallbackTimeout = defaultCallbackTimeout
+	if raw := strings.TrimSpace(getenv("MCP_OAUTH_CALLBACK_TIMEOUT")); raw != "" {
+		d, err := time.ParseDuration(raw)
+		if err != nil || d < minCallbackTimeout || d > maxCallbackTimeout {
+			return Config{}, fmt.Errorf("MCP_OAUTH_CALLBACK_TIMEOUT must be a duration between %s and %s", minCallbackTimeout, maxCallbackTimeout)
+		}
+		cfg.CallbackTimeout = d
 	}
 	return cfg, nil
 }
@@ -186,7 +201,13 @@ func (c Config) authorizationURL(state, verifier string) string {
 func exchange(ctx context.Context, c Config, values url.Values) (Token, error) {
 	values.Set("client_id", c.ClientID)
 	values.Set("client_secret", c.ClientSecret)
-	body, err := json.Marshal(values)
+	// The token endpoint expects scalar JSON strings. Marshalling url.Values
+	// directly would send every field as an array and be rejected with 400.
+	fields := make(map[string]string, len(values))
+	for key := range values {
+		fields[key] = values.Get(key)
+	}
+	body, err := json.Marshal(fields)
 	if err != nil {
 		return Token{}, err
 	}
@@ -202,7 +223,7 @@ func exchange(ctx context.Context, c Config, values url.Values) (Token, error) {
 	defer resp.Body.Close()
 	payload, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode/100 != 2 {
-		return Token{}, fmt.Errorf("OAuth token endpoint returned HTTP %d", resp.StatusCode)
+		return Token{}, tokenEndpointError(resp.StatusCode, payload)
 	}
 	var raw struct {
 		AccessToken  string `json:"access_token"`
@@ -317,7 +338,7 @@ func Login(ctx context.Context, c Config) (Token, error) {
 		return Token{}, err
 	case <-ctx.Done():
 		return Token{}, ctx.Err()
-	case <-time.After(5 * time.Minute):
+	case <-time.After(c.callbackTimeout()):
 		return Token{}, errors.New("OAuth callback timed out")
 	}
 }
@@ -356,3 +377,28 @@ func openBrowser(target string) error {
 
 // netListen is a variable to keep Login unit-testable without binding a port.
 var netListen = func(address string) (net.Listener, error) { return net.Listen("tcp", address) }
+
+// oauthErrorCode matches the RFC 6749 error code grammar, so a provider value
+// is reported only when it is a plain code and never echoes arbitrary content.
+var oauthErrorCode = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
+
+// tokenEndpointError reports the HTTP status and, when present, the RFC 6749
+// error code. error_description is omitted because providers may echo inputs.
+func tokenEndpointError(status int, payload []byte) error {
+	var body struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal(payload, &body) == nil && oauthErrorCode.MatchString(body.Error) {
+		return fmt.Errorf("OAuth token endpoint returned HTTP %d (%s)", status, body.Error)
+	}
+	return fmt.Errorf("OAuth token endpoint returned HTTP %d", status)
+}
+
+// callbackTimeout returns the configured wait for the browser callback,
+// falling back to the default for configs built without ConfigFromEnv.
+func (c Config) callbackTimeout() time.Duration {
+	if c.CallbackTimeout <= 0 {
+		return defaultCallbackTimeout
+	}
+	return c.CallbackTimeout
+}

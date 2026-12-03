@@ -42,6 +42,7 @@ MCP_OAUTH_REDIRECT_URI=http://127.0.0.1:8765/oauth/callback
 MCP_OAUTH_SCOPES=me:read boards:read boards:write
 MCP_OAUTH_TOKEN_FILE=/oauth/oauth.json
 MCP_OAUTH_SUBDOMAIN=                 # opcional; fija una cuenta Monday
+MCP_OAUTH_CALLBACK_TIMEOUT=5m        # opcional; espera del callback, entre 1m y 30m
 ```
 
 El secreto de cliente y el archivo de tokens nunca se versionan. El archivo se
@@ -73,6 +74,17 @@ Para usar el token OAuth con `make run`, configura
 `$HOME/.config/mcp-monday/oauth.json`; Compose monta ese directorio en modo
 solo lectura. Si registras el servidor directamente en otro cliente Docker,
 monta el mismo directorio como `/oauth:ro`.
+
+Si el daemon de Docker no ve el home del usuario (Docker remoto, rootless o un
+cliente aislado), un bind mount aparece vacío y el login no puede escribir el
+token. Usa un volumen con nombre, propiedad del usuario `nonroot` de la imagen:
+
+```bash
+docker volume create mcp-monday-oauth
+docker run --rm -v mcp-monday-oauth:/oauth alpine chown 65532:65532 /oauth
+```
+
+y monta `-v mcp-monday-oauth:/oauth` en el login y en el servidor.
 
 Referencias oficiales:
 
