@@ -62,6 +62,9 @@ type Options struct {
 	ReportMaxItems     int
 	// ToolProfile narrows the discovery surface for an operator role.
 	ToolProfile string
+	// TokenSource and OAuthTokenFile describe the credential for oauth_status.
+	TokenSource    string
+	OAuthTokenFile string
 }
 
 // level resolves the effective access level.
@@ -119,6 +122,7 @@ func New(cfg config.Config) (*mcp.Server, error) {
 	server, _, err := NewWithService(svc, Options{
 		APIVersion: cfg.APIVersion, Profile: cfg.Profile, AccessLevel: cfg.AccessLevel, ReadOnly: cfg.ReadOnly,
 		ServerInstructions: cfg.ServerInstructions, WriteToolAllowlist: cfg.WriteToolAllowlist, ReportMaxItems: cfg.ReportMaxItems, ToolProfile: cfg.ToolProfile,
+		TokenSource: cfg.TokenSource, OAuthTokenFile: cfg.OAuthTokenFile,
 	})
 	return server, err
 }
@@ -186,6 +190,7 @@ func NewWithService(svc *application.Service, options Options) (*mcp.Server, []T
 			}
 			return MeOutput{Me: *me}, nil
 		})
+	addAuthStatusTool(r, options)
 	add(r, ToolSpec{Name: "get_api_status", Category: CatDiagnostics, Title: "API budget and version", ReadOnly: true,
 		Description: "Return monday's remaining per-minute complexity budget, reset time, and the API version that served the request."},
 		func(ctx context.Context, _ struct{}) (APIStatusOutput, error) {

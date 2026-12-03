@@ -9,7 +9,7 @@ A high-performance, Docker-first [Model Context Protocol](https://modelcontextpr
 
 ## Features
 
-- **119 typed MCP tools** (111 at the default access level, plus 8 permanent deletes at `full`) across workspaces, boards, groups, columns, items, bulk operations, users and teams, updates, tags, reports, dependency management, verification, and program-scale rollups — plus 4 reusable prompts.
+- **120 typed MCP tools** (112 at the default access level, plus 8 permanent deletes at `full`) across workspaces, boards, groups, columns, items, bulk operations, users and teams, updates, tags, reports, dependency management, verification, and program-scale rollups — plus 4 reusable prompts.
 - **Validated writes** — friendly column values (`"Done"`, `"2026-10-01"`, `[user_id]`) are checked against the live board schema and converted to monday JSON before any mutation. See [docs/COLUMN_VALUES.md](docs/COLUMN_VALUES.md).
 - **Safe by construction** — archive by default, permanent deletes only at `MCP_ACCESS_LEVEL=full` with `confirm: true`, `confirm` gates on board/group archive, bulk operations capped at 50 rows with `dry_run: true` by default and all-or-nothing validation.
 - **Access levels and write policy** — `MCP_ACCESS_LEVEL=read|write|full` decides which tools exist; `MCP_WRITE_TOOL_ALLOWLIST` can narrow the exposed non-read tools without hiding reads; `MONDAY_WORKSPACE_ID` confines the server to one workspace; board and workspace allowlists fence mutations. See [docs/CAPABILITIES.md](docs/CAPABILITIES.md).

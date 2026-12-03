@@ -19,6 +19,7 @@ func TestEveryToolIsCallable(t *testing.T) {
 		"get_operational_metrics":  {},
 		"get_me":                   nil,
 		"get_api_status":           nil,
+		"oauth_status":             nil,
 		"list_items_all":           {"board_id": "100"},
 		"search_items_all":         {"board_id": "100", "text": "Seed"},
 		"get_item_context":         {"item_id": "500"},

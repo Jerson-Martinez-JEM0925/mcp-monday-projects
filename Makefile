@@ -9,7 +9,7 @@ SMOKE_REPORT ?= smoke-report.md
 OAUTH_DIR ?= $(HOME)/.config/mcp-monday
 OAUTH_TOKEN_FILE ?= $(OAUTH_DIR)/oauth.json
 
-.PHONY: help build up run down logs test race fmt fmt-check vet coverage lint wiki-preview validate clean probe tools smoke smoke-provision docs-tools oauth-login oauth-refresh oauth-status oauth-logout
+.PHONY: help build up run down logs test race fmt fmt-check vet coverage lint wiki-preview validate clean probe tools smoke smoke-provision docs-tools oauth-login oauth-login-manual oauth-refresh oauth-status oauth-logout
 
 help: ## Show available Docker-first targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -61,9 +61,18 @@ smoke-provision: build ## Create a devops template board: make smoke-provision S
 oauth-login: build ## Open Monday OAuth 2.1 in a browser and store a per-user token
 	mkdir -p "$(OAUTH_DIR)"
 	docker run --rm -it --env-file .env \
+		-p 127.0.0.1:8765:8765 \
+		-e MCP_OAUTH_LISTEN_ADDR=0.0.0.0:8765 -e MCP_OAUTH_CONTAINER_LISTEN=true \
 		-e MCP_OAUTH_TOKEN_FILE=/oauth/oauth.json \
 		-v "$(OAUTH_DIR):/oauth" \
-		--entrypoint /mcp-monday-oauth $(IMAGE) login
+		--entrypoint /mcp-monday-oauth $(IMAGE) login --no-browser
+
+oauth-login-manual: build ## OAuth login when the browser runs on another machine (paste the redirected URL)
+	mkdir -p "$(OAUTH_DIR)"
+	docker run --rm -it --env-file .env \
+		-e MCP_OAUTH_TOKEN_FILE=/oauth/oauth.json \
+		-v "$(OAUTH_DIR):/oauth" \
+		--entrypoint /mcp-monday-oauth $(IMAGE) login --manual
 
 oauth-refresh: build ## Refresh the stored Monday OAuth token
 	docker run --rm -i --env-file .env \

@@ -11,10 +11,22 @@ import (
 	"github.com/jersonmartinez/mcp-monday-projects/internal/config"
 	mcpserver "github.com/jersonmartinez/mcp-monday-projects/internal/mcpserver"
 	"github.com/jersonmartinez/mcp-monday-projects/internal/monday"
+	"github.com/jersonmartinez/mcp-monday-projects/internal/oauth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func main() {
+	// Refresh a per-user OAuth token that expires soon before loading it.
+	// Failures are logged and the stored token is used as is.
+	startupLog := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	refreshCtx, cancelRefresh := context.WithTimeout(context.Background(), 45*time.Second)
+	if refreshed, err := oauth.RefreshOnStartup(refreshCtx, os.Getenv); err != nil {
+		startupLog.Warn("OAuth token refresh skipped", "error", err)
+	} else if refreshed {
+		startupLog.Info("OAuth token refreshed at startup")
+	}
+	cancelRefresh()
+
 	cfg, err := config.Load()
 	if err != nil {
 		slog.Error("invalid configuration", "error", err)

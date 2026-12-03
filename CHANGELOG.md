@@ -15,10 +15,21 @@ All notable changes are documented here. The format follows
 ### Fixed
 
 - **OAuth token exchange:** the authorization-code and refresh requests now send scalar JSON strings. Marshalling `url.Values` sent every field as an array and the Monday token endpoint rejected it with HTTP 400. Token endpoint errors now include the RFC 6749 error code without echoing `error_description` ([#86](https://github.com/jersonmartinez/mcp-monday-projects/issues/86)).
+- **OAuth refresh metadata:** a refresh response without `scope` or `region` keeps the previously granted values instead of blanking them.
 
 ### Added
 
+- **OAuth login modes:** `mcp-monday-oauth login --manual` completes the flow by pasting the redirected URL, for browsers on another machine; `--no-browser` only prints the URLs. `make oauth-login-manual` wraps the manual mode.
+- **Local login page:** the callback listener serves a styled page at `/` with the link to monday.com and result pages, under a strict CSP without scripts, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. It answers only `GET`/`HEAD` on the redirect `Host`, ignores foreign `state` values without cancelling the login, validates `iss`, and exchanges a code only once.
+- **Container listener:** `MCP_OAUTH_LISTEN_ADDR` with `MCP_OAUTH_CONTAINER_LISTEN=true` lets the CLI listen on `0.0.0.0` inside a container whose port is published on the host loopback; every other non-loopback address is refused. `make oauth-login` now publishes `127.0.0.1:8765`, so the host browser reaches the containerized callback.
+- **Startup refresh:** the server refreshes an OAuth token that expires within `MCP_OAUTH_REFRESH_WINDOW` (default 1h) before loading it. Refreshes are skipped when the token directory is not writable, because monday rotates refresh tokens.
+- **`oauth_status` tool and `status --json`:** report the credential source and OAuth expiry, scopes and region without token values.
 - **`MCP_OAUTH_CALLBACK_TIMEOUT`:** configurable wait for the browser callback (Go duration, 1m to 30m, default 5m).
+
+### Changed
+
+- OAuth endpoint overrides (`MCP_OAUTH_AUTHORIZE_URL`, `MCP_OAUTH_TOKEN_URL`, `MCP_OAUTH_REVOCATION_URL`) must use https.
+- The stable tool-schema digest changes because `oauth_status` is added; no existing tool contract changes.
 
 ### Documentation
 

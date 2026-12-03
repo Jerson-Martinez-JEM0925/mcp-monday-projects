@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"io"
 	"net"
 	"net/http"
@@ -49,6 +48,10 @@ type Config struct {
 	HTTPClient    *http.Client
 	// CallbackTimeout bounds how long Login waits for the browser callback.
 	CallbackTimeout time.Duration
+	// ListenAddr is the local callback listener; empty uses the redirect host.
+	ListenAddr string
+	// ContainerListen allows an every-interface ListenAddr inside a container.
+	ContainerListen bool
 }
 
 // Token is the OAuth 2.1 token pair stored for one user/account authorization.
@@ -73,7 +76,7 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 		AuthorizeURL:  strings.TrimSpace(getenv("MCP_OAUTH_AUTHORIZE_URL")),
 		TokenURL:      strings.TrimSpace(getenv("MCP_OAUTH_TOKEN_URL")),
 		RevocationURL: strings.TrimSpace(getenv("MCP_OAUTH_REVOCATION_URL")),
-		HTTPClient:    &http.Client{Timeout: 30 * time.Second},
+		HTTPClient:    defaultHTTPClient(),
 	}
 	if cfg.ClientID == "" || cfg.ClientSecret == "" {
 		return Config{}, errors.New("MCP_OAUTH_CLIENT_ID and MCP_OAUTH_CLIENT_SECRET are required")
@@ -92,6 +95,19 @@ func ConfigFromEnv(getenv func(string) string) (Config, error) {
 	}
 	if cfg.RevocationURL == "" {
 		cfg.RevocationURL = defaultRevokeURL
+	}
+	cfg.ListenAddr = strings.TrimSpace(getenv("MCP_OAUTH_LISTEN_ADDR"))
+	switch strings.ToLower(strings.TrimSpace(getenv("MCP_OAUTH_CONTAINER_LISTEN"))) {
+	case "", "false", "0", "no":
+	case "true", "1", "yes":
+		cfg.ContainerListen = true
+	default:
+		return Config{}, errors.New("MCP_OAUTH_CONTAINER_LISTEN must be true or false")
+	}
+	for name, endpoint := range map[string]string{"MCP_OAUTH_AUTHORIZE_URL": cfg.AuthorizeURL, "MCP_OAUTH_TOKEN_URL": cfg.TokenURL, "MCP_OAUTH_REVOCATION_URL": cfg.RevocationURL} {
+		if u, err := url.Parse(endpoint); err != nil || u.Scheme != "https" || u.Host == "" {
+			return Config{}, fmt.Errorf("%s must be an https URL", name)
+		}
 	}
 	cfg.CallbackTimeout = defaultCallbackTimeout
 	if raw := strings.TrimSpace(getenv("MCP_OAUTH_CALLBACK_TIMEOUT")); raw != "" {
@@ -251,7 +267,18 @@ func Exchange(ctx context.Context, c Config, code, verifier string) (Token, erro
 // Refresh rotates and persists a refresh-token grant.
 func Refresh(ctx context.Context, c Config, current Token) (Token, error) {
 	values := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {current.RefreshToken}}
-	return exchange(ctx, c, values)
+	fresh, err := exchange(ctx, c, values)
+	if err != nil {
+		return Token{}, err
+	}
+	// monday's refresh response may omit scope and region; keep the granted ones.
+	if fresh.Scope == "" {
+		fresh.Scope = current.Scope
+	}
+	if fresh.Region == "" {
+		fresh.Region = current.Region
+	}
+	return fresh, nil
 }
 
 // Revoke revokes the refresh token for this authorization.
@@ -273,84 +300,25 @@ func Revoke(ctx context.Context, c Config, token Token) error {
 	return nil
 }
 
-// Login opens a browser, handles the localhost callback, exchanges the code,
-// and stores the token pair with mode 0600.
-func Login(ctx context.Context, c Config) (Token, error) {
-	state, err := randomURLSafe(24)
-	if err != nil {
-		return Token{}, err
-	}
-	verifier, err := randomURLSafe(48)
-	if err != nil {
-		return Token{}, err
-	}
-	u, err := url.Parse(c.RedirectURI)
-	if err != nil || u.Hostname() == "" {
-		return Token{}, errors.New("MCP_OAUTH_REDIRECT_URI must be a valid URL")
-	}
-	if u.Hostname() != "127.0.0.1" && u.Hostname() != "localhost" {
-		return Token{}, errors.New("oauth login only listens on localhost")
-	}
-	server := &http.Server{}
-	result := make(chan Token, 1)
-	errs := make(chan error, 1)
-	mux := http.NewServeMux()
-	mux.HandleFunc(u.Path, func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("state") != state {
-			errs <- errors.New("OAuth state mismatch")
-			http.Error(w, "invalid state", http.StatusBadRequest)
-			return
-		}
-		if r.URL.Query().Get("error") != "" {
-			errs <- fmt.Errorf("OAuth authorization denied: %s", r.URL.Query().Get("error"))
-			http.Error(w, "authorization denied", http.StatusBadRequest)
-			return
-		}
-		token, exchangeErr := Exchange(r.Context(), c, r.URL.Query().Get("code"), verifier)
-		if exchangeErr != nil {
-			errs <- exchangeErr
-			http.Error(w, "token exchange failed", http.StatusBadGateway)
-			return
-		}
-		if saveErr := saveToken(c.TokenFile, token); saveErr != nil {
-			errs <- saveErr
-			http.Error(w, "token storage failed", http.StatusInternalServerError)
-			return
-		}
-		result <- token
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(template.HTMLEscapeString("Authorization complete. You can close this tab.")))
-	})
-	listener, err := netListen(u.Host)
-	if err != nil {
-		return Token{}, err
-	}
-	server.Handler = mux
-	go func() { _ = server.Serve(listener) }()
-	defer server.Shutdown(context.Background())
-	if err := openBrowser(c.authorizationURL(state, verifier)); err != nil {
-		fmt.Printf("Open this URL in your browser:\n%s\n", c.authorizationURL(state, verifier))
-	}
-	select {
-	case token := <-result:
-		return token, nil
-	case err := <-errs:
-		return Token{}, err
-	case <-ctx.Done():
-		return Token{}, ctx.Err()
-	case <-time.After(c.callbackTimeout()):
-		return Token{}, errors.New("OAuth callback timed out")
-	}
-}
-
 // RefreshFile refreshes the token file if it is expired or expires soon.
 func RefreshFile(ctx context.Context, c Config) (Token, error) {
+	return RefreshFileWithin(ctx, c, 2*time.Minute)
+}
+
+// RefreshFileWithin refreshes the token file when it expires within window.
+// It checks that the token directory is writable first: monday rotates the
+// refresh token, so a refresh whose result cannot be stored would lose the
+// authorization.
+func RefreshFileWithin(ctx context.Context, c Config, window time.Duration) (Token, error) {
 	current, err := LoadToken(c.TokenFile)
 	if err != nil {
 		return Token{}, err
 	}
-	if current.ExpiresAt.After(time.Now().Add(2 * time.Minute)) {
+	if current.ExpiresAt.After(time.Now().Add(window)) {
 		return current, nil
+	}
+	if err := writableDir(filepath.Dir(c.TokenFile)); err != nil {
+		return Token{}, fmt.Errorf("OAuth token directory is not writable, refresh skipped to keep the current refresh token: %w", err)
 	}
 	fresh, err := Refresh(ctx, c, current)
 	if err != nil {
@@ -401,4 +369,21 @@ func (c Config) callbackTimeout() time.Duration {
 		return defaultCallbackTimeout
 	}
 	return c.CallbackTimeout
+}
+
+// defaultHTTPClient builds the client for OAuth endpoints; tests replace it.
+var defaultHTTPClient = func() *http.Client { return &http.Client{Timeout: 30 * time.Second} }
+
+// writableDir is checkWritableDir; tests replace it to simulate read-only mounts.
+var writableDir = checkWritableDir
+
+// checkWritableDir proves the directory accepts the atomic token replacement.
+func checkWritableDir(dir string) error {
+	probe, err := os.CreateTemp(dir, ".oauth-write-probe-*")
+	if err != nil {
+		return err
+	}
+	name := probe.Name()
+	probe.Close()
+	return os.Remove(name)
 }

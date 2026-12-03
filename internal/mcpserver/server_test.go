@@ -21,7 +21,7 @@ import (
 )
 
 // expectedToolCount is the write-level catalog; full adds the delete tools.
-const expectedToolCount = 111
+const expectedToolCount = 112
 
 const expectedDeleteTools = 8
 
@@ -486,7 +486,7 @@ func TestStableToolSchemas(t *testing.T) {
 	}
 	sum := sha256.Sum256(raw)
 	got := hex.EncodeToString(sum[:])
-	const expected = "5b9e6b41929ae4792ff1f411b2ce696492961f577678193b3a4cde4f482a2037"
+	const expected = "db8ed2f551c28a78b9609b8b89fbdbcdaa5b2d76b0b62dbf90d0fd3d5ddf4afc"
 	if got != expected {
 		t.Fatalf("stable tool schema digest changed: got %s; update intentionally with release notes", got)
 	}
