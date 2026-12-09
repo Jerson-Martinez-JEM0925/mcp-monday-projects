@@ -57,6 +57,7 @@ type registry struct {
 	writeToolAllowlist map[string]bool
 	toolProfile        string
 	metrics            *toolMetrics
+	auditSink          AuditSink
 }
 
 func boolPtr(value bool) *bool { return &value }
@@ -94,6 +95,9 @@ func add[In, Out any](r *registry, spec ToolSpec, fn func(context.Context, In) (
 			started := time.Now()
 			output, err := fn(ctx, input)
 			r.metrics.record(spec.Name, time.Since(started), err)
+			if !spec.ReadOnly {
+				r.audit(ctx, spec.Name, input, started, err)
+			}
 			if err != nil {
 				var zero Out
 				return nil, zero, err

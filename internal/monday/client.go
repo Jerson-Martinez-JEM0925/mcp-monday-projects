@@ -35,6 +35,10 @@ func WithRequestToken(ctx context.Context, token string) context.Context {
 	return context.WithValue(ctx, requestTokenKey{}, token)
 }
 
+// RequestTokenFromContext returns the per-request token set by WithRequestToken.
+// Callers must never log or return the value; use a fingerprint instead.
+func RequestTokenFromContext(ctx context.Context) (string, bool) { return requestToken(ctx) }
+
 func requestToken(ctx context.Context) (string, bool) {
 	token, ok := ctx.Value(requestTokenKey{}).(string)
 	return strings.TrimSpace(token), ok && strings.TrimSpace(token) != ""

@@ -39,11 +39,14 @@ func TestHTTPHandlerInitializeAndListTools(t *testing.T) {
 		func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, struct{}, error) {
 			return nil, struct{}{}, nil
 		})
-	ts := httptest.NewServer(mcpserver.NewHTTPHandler(server, "/mcp"))
+	ts := httptest.NewServer(mcpserver.NewHTTPHandler(server, "/mcp", mcpserver.HTTPAuthOptions{Mode: "request"}))
 	t.Cleanup(ts.Close)
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "1.0.0"}, nil)
-	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{Endpoint: ts.URL + "/mcp"}, nil)
+	session, err := client.Connect(context.Background(), &mcp.StreamableClientTransport{
+		Endpoint:   ts.URL + "/mcp",
+		HTTPClient: &http.Client{Transport: &headerRoundTripper{token: "monday_user"}},
+	}, nil)
 	if err != nil {
 		t.Fatalf("Connect() error = %v", err)
 	}
@@ -241,4 +244,64 @@ func (r *headerRoundTripper) RoundTrip(request *http.Request) (*http.Response, e
 		base = http.DefaultTransport
 	}
 	return base.RoundTrip(clone)
+}
+
+func TestHTTPHandlerFailsClosedWithoutClientAuth(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1.0.0"}, nil)
+	cases := map[string]mcpserver.HTTPAuthOptions{
+		"zero options":          {},
+		"env without opt-in":    {Mode: "env", ClientKey: "client-secret"},
+		"shared token no key":   {Mode: "env", AllowSharedToken: true},
+		"unknown mode with key": {Mode: "other", ClientKey: "client-secret"},
+	}
+	for name, options := range cases {
+		t.Run(name, func(t *testing.T) {
+			handler := mcpserver.NewHTTPHandler(server, "/mcp", options)
+			request := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader("{}"))
+			request.Header.Set("X-MCP-Client-Key", "client-secret")
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, request)
+			if recorder.Code != http.StatusUnauthorized {
+				t.Fatalf("status=%d, want 401", recorder.Code)
+			}
+		})
+	}
+}
+
+func TestHTTPHandlerSharedTokenRequiresClientKey(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1.0.0"}, nil)
+	handler := mcpserver.NewHTTPHandler(server, "/mcp", mcpserver.HTTPAuthOptions{
+		Mode: "env", AllowSharedToken: true, ClientKey: "client-secret", MaxRequestBytes: 8,
+	})
+	missing := httptest.NewRecorder()
+	handler.ServeHTTP(missing, httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader("{}")))
+	if missing.Code != http.StatusUnauthorized {
+		t.Fatalf("missing key status=%d, want 401", missing.Code)
+	}
+	oversized := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader("0123456789"))
+	oversized.Header.Set("X-MCP-Client-Key", "client-secret")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, oversized)
+	if recorder.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversized status=%d, want 413 (body cap applies in env mode)", recorder.Code)
+	}
+}
+
+func TestHTTPHandlerRateLimitIgnoresClientPort(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1.0.0"}, nil)
+	handler := mcpserver.NewHTTPHandler(server, "/mcp", mcpserver.HTTPAuthOptions{
+		Mode: "env", AllowSharedToken: true, ClientKey: "client-secret", RateLimitRPM: 1,
+	})
+	var last int
+	for _, addr := range []string{"192.0.2.1:1111", "192.0.2.1:2222"} {
+		request := httptest.NewRequest(http.MethodPost, "/mcp", nil)
+		request.RemoteAddr = addr
+		request.Header.Set("X-MCP-Client-Key", "client-secret")
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		last = recorder.Code
+	}
+	if last != http.StatusTooManyRequests {
+		t.Fatalf("second connection from the same host status=%d, want 429", last)
+	}
 }

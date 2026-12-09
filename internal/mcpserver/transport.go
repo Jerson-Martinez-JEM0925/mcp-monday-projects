@@ -58,10 +58,9 @@ func NewHTTPHandler(server *mcp.Server, path string, authOptions ...HTTPAuthOpti
 	if auth.MaxRequestBytes <= 0 {
 		auth.MaxRequestBytes = defaultMaxRequestBytes
 	}
-	mcpHandler := http.Handler(stream)
-	if auth.Mode == "request" || auth.ClientKey != "" {
-		mcpHandler = authMiddleware(mcpHandler, auth)
-	}
+	// Authentication is always installed: an unauthenticated endpoint is never
+	// served. The middleware also enforces the body cap and the rate limit.
+	mcpHandler := authMiddleware(stream, auth)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", healthHandler)
@@ -100,7 +99,10 @@ func authMiddleware(next http.Handler, options HTTPAuthOptions) http.Handler {
 	limiter := newClientRateLimiter(options.RateLimitRPM)
 	validator := newTokenValidationCache(options.TokenValidator)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if options.Mode == "env" && !options.AllowSharedToken {
+		requestID := sanitizeRequestID(r.Header.Get("X-Request-ID"))
+		w.Header().Set("X-Request-ID", requestID)
+		r = r.WithContext(WithRequestID(r.Context(), requestID))
+		if !clientAuthConfigured(options) {
 			writeUnauthorized(w)
 			return
 		}
@@ -147,6 +149,19 @@ func authMiddleware(next http.Handler, options HTTPAuthOptions) http.Handler {
 	})
 }
 
+// clientAuthConfigured reports whether the options describe an authenticated
+// deployment: per-request bearer tokens, or a shared server token protected by
+// an explicit opt-in and a client key. Anything else fails closed.
+func clientAuthConfigured(options HTTPAuthOptions) bool {
+	switch options.Mode {
+	case "request":
+		return true
+	case "env":
+		return options.AllowSharedToken && options.ClientKey != ""
+	}
+	return false
+}
+
 func bearerToken(value string) (string, bool) {
 	parts := strings.Fields(value)
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || parts[1] == "" {
@@ -169,7 +184,7 @@ func allowedPrefix(token string, prefixes []string) bool {
 
 func validClientKey(actual, expected string) bool {
 	if expected == "" {
-		return true
+		return true // request mode: the per-request bearer token is the credential
 	}
 	actualHash := sha256.Sum256([]byte(actual))
 	expectedHash := sha256.Sum256([]byte(expected))
@@ -199,10 +214,19 @@ func rateLimitKey(r *http.Request, token, clientKey string) string {
 	case token != "":
 		return "token:" + fingerprint(token)
 	case clientKey != "":
-		return "client-key:" + fingerprint(clientKey) + ":" + r.RemoteAddr
+		return "client-key:" + fingerprint(clientKey) + ":" + remoteHost(r)
 	default:
-		return "remote:" + r.RemoteAddr
+		return "remote:" + remoteHost(r)
 	}
+}
+
+// remoteHost drops the ephemeral port so opening new connections does not
+// reset a client's rate-limit window.
+func remoteHost(r *http.Request) string {
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
+	}
+	return r.RemoteAddr
 }
 
 type rateWindow struct {

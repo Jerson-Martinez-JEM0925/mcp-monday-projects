@@ -93,6 +93,7 @@ type LikeInput struct {
 // AddFileToUpdateInput uploads a file to an update (comment).
 type AddFileToUpdateInput struct {
 	UpdateID      string `json:"update_id" jsonschema:"update (comment) to attach the file to"`
+	ItemID        string `json:"item_id,omitempty" jsonschema:"item that owns the update; required when a write allowlist or MONDAY_WORKSPACE_ID is configured"`
 	Filename      string `json:"filename" jsonschema:"file name shown in monday, e.g. report.md"`
 	ContentBase64 string `json:"content_base64" jsonschema:"file contents, base64-encoded"`
 }
@@ -241,13 +242,13 @@ func registerCollaborationTools(r *registry) {
 			return OKOutput{OK: true}, nil
 		})
 	add(r, ToolSpec{Name: "add_file_to_update", Category: CatCollab, Title: "Attach file to update",
-		Description: "Attach a file to an update (comment). Pass the file contents base64-encoded in content_base64; the server never reads a client path."},
+		Description: "Attach a file to an update (comment). Pass the file contents base64-encoded in content_base64; the server never reads a client path. Pass item_id (the item that owns the update); it is required when a write allowlist or workspace scope is configured."},
 		func(ctx context.Context, in AddFileToUpdateInput) (FileOutput, error) {
 			content, err := base64.StdEncoding.DecodeString(in.ContentBase64)
 			if err != nil {
 				return FileOutput{}, wrap("decode content_base64", err)
 			}
-			asset, err := svc.AddFileToUpdate(ctx, in.UpdateID, in.Filename, content)
+			asset, err := svc.AddFileToUpdate(ctx, in.UpdateID, in.ItemID, in.Filename, content)
 			if err != nil {
 				return FileOutput{}, wrap("add file to update", err)
 			}

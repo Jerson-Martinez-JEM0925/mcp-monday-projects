@@ -14,7 +14,6 @@ import (
 const defaultAPIURL = "https://api.monday.com/v2"
 const defaultAPIVersion = "2026-07"
 
-// Config contains validated runtime configuration for the MCP server.
 // Credential sources reported by Config.TokenSource.
 const (
 	TokenSourceAPIToken  = "api_token"
@@ -22,6 +21,13 @@ const (
 	TokenSourceRequest   = "request_bearer"
 )
 
+// MCP_AUDIT_LOG values.
+const (
+	AuditOff    = "off"
+	AuditStderr = "stderr"
+)
+
+// Config contains validated runtime configuration for the MCP server.
 type Config struct {
 	APIToken string
 	// OAuthTokenFile loads a per-user OAuth access token for stdio mode.
@@ -49,6 +55,8 @@ type Config struct {
 	MaxRequestBytes int64
 	// HTTPRateLimitRPM is the per-client Streamable HTTP request budget.
 	HTTPRateLimitRPM int
+	// AuditLog selects the audit sink: AuditOff (default) or AuditStderr.
+	AuditLog string
 	// RequireTLS rejects plaintext non-loopback HTTP requests when true.
 	RequireTLS bool
 	// ValidateBearer enables cached monday validation of request bearer tokens.
@@ -110,6 +118,10 @@ func (env source) config() (Config, error) {
 	}
 	if transport == "streamable-http" && authMode == "env" && !allowShared {
 		return Config{}, fmt.Errorf("streamable-http with MCP_AUTH_MODE=env requires MCP_ALLOW_SHARED_TOKEN=true")
+	}
+
+	if transport == "streamable-http" && authMode == "env" && strings.TrimSpace(env.lookup("MCP_CLIENT_KEY")) == "" {
+		return Config{}, fmt.Errorf("streamable-http with MCP_AUTH_MODE=env requires MCP_CLIENT_KEY so every caller is authenticated; use MCP_AUTH_MODE=request for per-user tokens")
 	}
 
 	var token string
@@ -228,7 +240,13 @@ func (env source) config() (Config, error) {
 		return Config{}, fmt.Errorf("MCP_LOG_LEVEL must be debug, info, warn, or error")
 	}
 
+	auditLog := strings.ToLower(strings.TrimSpace(env.valueOrDefault("MCP_AUDIT_LOG", AuditOff)))
+	if auditLog != AuditOff && auditLog != AuditStderr {
+		return Config{}, fmt.Errorf("MCP_AUDIT_LOG must be %s or %s", AuditOff, AuditStderr)
+	}
+
 	return Config{
+		AuditLog:                auditLog,
 		APIToken:                token,
 		OAuthTokenFile:          oauthTokenFile,
 		TokenSource:             tokenSource,

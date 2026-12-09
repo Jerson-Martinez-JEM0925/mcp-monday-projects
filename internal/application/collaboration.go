@@ -115,7 +115,13 @@ const MaxFileBytes = 500 * 1024 * 1024 // 500 MiB, monday's per-file ceiling
 
 // AddFileToUpdate uploads a file to an update (comment). The caller supplies the
 // file name and its raw contents; the server never resolves a client path.
-func (s *Service) AddFileToUpdate(ctx context.Context, updateID, filename string, content []byte) (*monday.FileAsset, error) {
+//
+// itemID names the item that owns the update. It is required whenever a board
+// or workspace allowlist or a workspace scope is active, because an update ID
+// is opaque and its board can only be proven through its item. When supplied,
+// the item is checked against write policy and the update must belong to it
+// (including replies); a missing ownership proof fails closed.
+func (s *Service) AddFileToUpdate(ctx context.Context, updateID, itemID, filename string, content []byte) (*monday.FileAsset, error) {
 	if err := requireID("update_id", updateID); err != nil {
 		return nil, err
 	}
@@ -131,7 +137,40 @@ func (s *Service) AddFileToUpdate(ctx context.Context, updateID, filename string
 	if err := s.guard.CheckWrite(); err != nil {
 		return nil, err
 	}
+	if itemID == "" {
+		if s.guard.Restricted() || s.scope != "" {
+			return nil, invalid("item_id is required when a write allowlist or MONDAY_WORKSPACE_ID is configured so update ownership can be verified")
+		}
+		return s.port.AddFileToUpdate(ctx, updateID, filename, content)
+	}
+	if err := requireID("item_id", itemID); err != nil {
+		return nil, err
+	}
+	if _, err := s.checkItem(ctx, itemID); err != nil {
+		return nil, err
+	}
+	updates, err := s.port.ListItemUpdates(ctx, itemID, 100)
+	if err != nil {
+		return nil, err
+	}
+	if !updateBelongsTo(updates, updateID) {
+		return nil, invalid("update_id %s does not belong to item_id %s or is outside its latest 100 updates", updateID, itemID)
+	}
 	return s.port.AddFileToUpdate(ctx, updateID, filename, content)
+}
+
+func updateBelongsTo(updates []domain.Update, updateID string) bool {
+	for _, update := range updates {
+		if update.ID == updateID {
+			return true
+		}
+		for _, reply := range update.Replies {
+			if reply.ID == updateID {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // AddFileToColumn uploads a file to a file-type column of an item.

@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"os"
 	"runtime"
 
 	"github.com/jersonmartinez/mcp-monday-projects/internal/application"
@@ -65,6 +66,8 @@ type Options struct {
 	// TokenSource and OAuthTokenFile describe the credential for oauth_status.
 	TokenSource    string
 	OAuthTokenFile string
+	// AuditSink receives one redacted event per mutating tool call. Nil disables auditing.
+	AuditSink AuditSink
 }
 
 // level resolves the effective access level.
@@ -122,7 +125,7 @@ func New(cfg config.Config) (*mcp.Server, error) {
 	server, _, err := NewWithService(svc, Options{
 		APIVersion: cfg.APIVersion, Profile: cfg.Profile, AccessLevel: cfg.AccessLevel, ReadOnly: cfg.ReadOnly,
 		ServerInstructions: cfg.ServerInstructions, WriteToolAllowlist: cfg.WriteToolAllowlist, ReportMaxItems: cfg.ReportMaxItems, ToolProfile: cfg.ToolProfile,
-		TokenSource: cfg.TokenSource, OAuthTokenFile: cfg.OAuthTokenFile,
+		TokenSource: cfg.TokenSource, OAuthTokenFile: cfg.OAuthTokenFile, AuditSink: auditSinkFor(cfg.AuditLog),
 	})
 	return server, err
 }
@@ -141,7 +144,7 @@ func NewWithService(svc *application.Service, options Options) (*mcp.Server, []T
 	if toolProfile == "" {
 		toolProfile = config.ToolProfileFull
 	}
-	r := &registry{server: server, svc: svc, readOnly: level == config.AccessRead, full: level == config.AccessFull, writeToolAllowlist: allowlist, toolProfile: toolProfile, metrics: newToolMetrics()}
+	r := &registry{server: server, svc: svc, readOnly: level == config.AccessRead, full: level == config.AccessFull, writeToolAllowlist: allowlist, toolProfile: toolProfile, metrics: newToolMetrics(), auditSink: options.AuditSink}
 
 	add(r, ToolSpec{Name: "server_info", Category: CatDiagnostics, Title: "Server info", ReadOnly: true,
 		Description: "Return safe server metadata: version, runtime, API version, tool count, the active profile (MCP_PROFILE), the access level (MCP_ACCESS_LEVEL), the effective write policy (allowlists), and the workspace scope (MONDAY_WORKSPACE_ID) with its resolved name."},
@@ -243,4 +246,13 @@ type APIStatusOutput struct {
 	Complexity    domain.Complexity `json:"complexity"`
 	Version       domain.APIVersion `json:"version"`
 	BudgetUsedPct float64           `json:"budget_used_pct"`
+}
+
+// auditSinkFor maps MCP_AUDIT_LOG to a sink. Audit lines go to stderr so they
+// never mix with the stdio protocol stream.
+func auditSinkFor(mode string) AuditSink {
+	if mode == config.AuditStderr {
+		return NewJSONAuditSink(os.Stderr)
+	}
+	return nil
 }

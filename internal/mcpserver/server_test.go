@@ -486,7 +486,7 @@ func TestStableToolSchemas(t *testing.T) {
 	}
 	sum := sha256.Sum256(raw)
 	got := hex.EncodeToString(sum[:])
-	const expected = "db8ed2f551c28a78b9609b8b89fbdbcdaa5b2d76b0b62dbf90d0fd3d5ddf4afc"
+	const expected = "eea10ddde04c09025810de7e5fca4a57b41c3c476255c3eb0966210831263bc5"
 	if got != expected {
 		t.Fatalf("stable tool schema digest changed: got %s; update intentionally with release notes", got)
 	}

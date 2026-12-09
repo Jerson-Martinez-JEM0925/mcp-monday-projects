@@ -147,7 +147,7 @@ _120 tools, generated from `list_tool_catalog`._
 | Tool | Mode | Capability | Description |
 |---|---|---|---|
 | `add_file_to_column` | write | `collaboration.write` | Attach a file to a file-type column of an item. Pass the file contents base64-encoded in content_base64. |
-| `add_file_to_update` | write | `collaboration.write` | Attach a file to an update (comment). Pass the file contents base64-encoded in content_base64; the server never reads a client path. |
+| `add_file_to_update` | write | `collaboration.write` | Attach a file to an update (comment). Pass the file contents base64-encoded in content_base64; the server never reads a client path. Pass item_id (the item that owns the update); it is required when a write allowlist or workspace scope is configured. |
 | `board_activity_summary` | read | `collaboration.read` | Summarize recent board updates by author and reply volume for standups and audits. |
 | `create_update` | write | `collaboration.write` | Post an update (comment) on an item. |
 | `edit_update` | write | `collaboration.write` | Replace an existing update body in place; the update must belong to the supplied item. |

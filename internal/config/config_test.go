@@ -274,6 +274,10 @@ func TestLoadHTTPEnvAuthRequiresExplicitSharedToken(t *testing.T) {
 		t.Fatal("Load() accepted shared HTTP auth without explicit opt-in")
 	}
 	t.Setenv("MCP_ALLOW_SHARED_TOKEN", "true")
+	if _, err := Load(); err == nil {
+		t.Fatal("Load() accepted shared HTTP auth without MCP_CLIENT_KEY")
+	}
+	t.Setenv("MCP_CLIENT_KEY", "client-secret")
 	cfg, err := Load()
 	if err != nil || cfg.AuthMode != "env" || !cfg.AllowSharedToken {
 		t.Fatalf("shared auth config = %+v, err=%v", cfg, err)
@@ -292,5 +296,21 @@ func TestLoadAuthOptions(t *testing.T) {
 	}
 	if cfg.ClientKey != "client-secret" || len(cfg.AllowedTokenPrefixes) != 2 || cfg.AllowedTokenPrefixes[1] != "monday_" {
 		t.Fatalf("auth options = %+v", cfg)
+	}
+}
+
+func TestLoadAuditLog(t *testing.T) {
+	t.Setenv("MONDAY_API_TOKEN", "token")
+	cfg, err := Load()
+	if err != nil || cfg.AuditLog != AuditOff {
+		t.Fatalf("default audit log = %q, err=%v", cfg.AuditLog, err)
+	}
+	t.Setenv("MCP_AUDIT_LOG", "STDERR")
+	if cfg, err = Load(); err != nil || cfg.AuditLog != AuditStderr {
+		t.Fatalf("audit log = %q, err=%v", cfg.AuditLog, err)
+	}
+	t.Setenv("MCP_AUDIT_LOG", "file:/tmp/x")
+	if _, err = Load(); err == nil {
+		t.Fatal("Load() accepted an unknown MCP_AUDIT_LOG")
 	}
 }
