@@ -6,6 +6,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### 📚 Documentation
+
+- Add the workflows, security-model, deployment and LLM guides, a Spanish translation, SVG diagrams, an accessible bilingual GitHub Pages site, an MCP Registry `server.json` manifest and release/Pages owner setup steps.
+
 ## [1.9.0] - 2026-12-03
 
 ### 🚀 Features

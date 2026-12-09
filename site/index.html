@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monday MCP Server: safe monday.com tools for AI assistants</title>
+<meta name="description" content="Docker-first Go MCP server for monday.com with validated writes, access levels and dry-run bulk operations.">
+<link rel="alternate" hreflang="en" href="https://jersonmartinez.github.io/mcp-monday-projects/">
+<link rel="alternate" hreflang="es" href="https://jersonmartinez.github.io/mcp-monday-projects/es/">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site"><div class="wrap">
+<a class="brand" href="#top">mcp-monday-projects</a>
+<nav aria-label="Primary"><ul><li><a href="#features">Features</a></li><li><a href="#install">Install</a></li><li><a href="#configure">Configure</a></li><li><a href="#permissions">Permissions</a></li><li><a href="#workflows">Workflows</a></li><li><a href="#architecture">Architecture</a></li><li><a href="#releases">Releases</a></li><li><a href="es/" hreflang="es" lang="es">Español</a></li></ul></nav>
+</div></header>
+<main id="main"><div class="wrap">
+<div class="hero" id="top">
+<h1>monday.com for AI assistants, with guard rails</h1>
+<p class="lead">A Docker-first Model Context Protocol server written in Go. Typed tools for boards, items, updates and reports. Every write is validated, bulk changes are planned before they are applied, and what the model can touch is limited by configuration you control.</p>
+<a class="btn" href="#install">Get started</a><a class="btn alt" href="https://github.com/jersonmartinez/mcp-monday-projects">View on GitHub</a>
+</div>
+<section id="features"><h2>Features</h2><div class="grid"><div class="card"><h3>Typed tools</h3><p>120 tools (112 at the default access level) across workspaces, boards, groups, columns, items, updates, tags, reports and templates.</p></div><div class="card"><h3>Validated writes</h3><p>Friendly values such as "Done" or a date are checked against the live board schema before any mutation.</p></div><div class="card"><h3>Plan, then apply</h3><p>Bulk tools cap at 50 rows, default to dry_run and validate all rows or none.</p></div><div class="card"><h3>Least privilege</h3><p>Access levels, tool profiles, write allowlists and workspace scope narrow what a model can do.</p></div><div class="card"><h3>Docker first</h3><p>Multi-arch image on GHCR. stdio by default, optional Streamable HTTP with bearer auth.</p></div><div class="card"><h3>Self-describing</h3><p>list_tool_catalog and search_tools let a model discover tools and their read or write mode.</p></div></div></section>
+<section id="install"><h2>Install</h2><p>You need Docker and a monday.com API token. Keep the token in a local .env file that is never committed.</p>
+<pre><code>git clone https://github.com/jersonmartinez/mcp-monday-projects.git
+cd mcp-monday-projects
+cp .env.example .env   # set MONDAY_API_TOKEN
+make validate
+make run</code></pre>
+<p>Then add the server to your MCP client. Replace X.Y.Z with a released version.</p>
+<pre><code>{
+  "mcpServers": {
+    "monday": {
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "--env-file", "/absolute/path/to/.env",
+               "ghcr.io/jersonmartinez/mcp-monday-projects:X.Y.Z"]
+    }
+  }
+}</code></pre></section>
+<section id="configure"><h2>Configure</h2><p>The most useful settings. The full table is in the README.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Variable</th><th scope="col">Purpose</th></tr></thead><tbody><tr><td><code>MONDAY_API_TOKEN</code></td><td>Required. monday.com API token.</td></tr><tr><td><code>MCP_ACCESS_LEVEL</code></td><td>read, write (default) or full. Only full exposes permanent deletes.</td></tr><tr><td><code>MONDAY_WORKSPACE_ID</code></td><td>Confine every call to one workspace.</td></tr><tr><td><code>MONDAY_WRITE_BOARD_ALLOWLIST</code></td><td>Boards that may be changed.</td></tr><tr><td><code>MCP_WRITE_TOOL_ALLOWLIST</code></td><td>Exact list of non-read tools to expose.</td></tr><tr><td><code>MCP_TRANSPORT</code></td><td>stdio (default) or streamable-http.</td></tr></tbody></table></div></section>
+<section id="permissions"><h2>Permissions and approvals</h2><p>A call passes five layers, outside in. Start with the smallest access level that does the job.</p>
+<figure><img src="assets/permission-layers.svg" alt="Permission layers from the monday token to per-call confirmation." width="960" height="360"><figcaption>Permission layers from the monday token to per-call confirmation.</figcaption></figure>
+<p class="note">Agents should not raise the access level, widen an allowlist or pass confirm: true by themselves. Those choices belong to the person who owns the board.</p></section>
+<section id="workflows"><h2>Safe workflow</h2><p>Discover the schema, validate, plan with dry_run, get a person to approve, apply, then verify.</p>
+<figure><img src="assets/safe-write-workflow.svg" alt="Safe write workflow in five steps." width="960" height="260"><figcaption>Safe write workflow in five steps.</figcaption></figure></section>
+<section id="architecture"><h2>Architecture</h2><p>Dependencies point inward. The protocol layer never builds GraphQL.</p>
+<figure><img src="assets/architecture.svg" alt="MCP client, server layers and the monday.com API." width="960" height="400"><figcaption>MCP client, server layers and the monday.com API.</figcaption></figure></section>
+<section id="releases"><h2>Releases</h2><p>Releases are automatic after a pull request merges. Pin an exact version or a digest in anything that matters.</p>
+<pre><code>docker pull ghcr.io/jersonmartinez/mcp-monday-projects:X.Y.Z</code></pre>
+<h3>Documentation</h3><ul><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/README.md">README</a></li><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/WORKFLOWS.md">Workflows</a></li><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/SECURITY_MODEL.md">Security model</a></li><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/DEPLOYMENT.md">Deployment</a></li><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/TOOLS.md">Tool reference</a></li><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/LLM_GUIDE.md">LLM guide</a></li></ul></section>
+</div></main>
+<footer><div class="wrap"><p>MIT licensed. Independent open-source project; not affiliated with monday.com.</p></div></footer>
+</body>
+</html>

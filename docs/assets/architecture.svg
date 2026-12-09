@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-labelledby="t d">
+  <title id="t">Monday MCP architecture</title>
+  <desc id="d">An MCP client talks over stdio or Streamable HTTP to the server. Inside the server, tool handlers call application services, then domain models, then the monday port and GraphQL transport, which calls the monday.com API.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker>
+  </defs>
+  <rect width="960" height="400" rx="16" fill="#f8fafc"/>
+  <g font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="15" fill="#0f172a">
+    <rect x="30" y="140" width="150" height="120" rx="12" fill="#e0e7ff" stroke="#4338ca" stroke-width="2"/>
+    <text x="105" y="190" text-anchor="middle" font-weight="700">MCP client</text>
+    <text x="105" y="212" text-anchor="middle" font-size="13">IDE, agent, CLI</text>
+    <text x="105" y="232" text-anchor="middle" font-size="13">(you approve writes)</text>
+
+    <rect x="250" y="30" width="470" height="340" rx="14" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+    <text x="485" y="58" text-anchor="middle" font-weight="700">mcp-monday-projects (Docker, Go)</text>
+    <g font-size="14">
+      <rect x="280" y="76" width="410" height="48" rx="8" fill="#dbeafe" stroke="#1d4ed8"/>
+      <text x="485" y="97" text-anchor="middle" font-weight="600">Tool registry and policy</text>
+      <text x="485" y="115" text-anchor="middle" font-size="12">access level, profile, allowlists, annotations</text>
+      <rect x="280" y="140" width="410" height="48" rx="8" fill="#dcfce7" stroke="#15803d"/>
+      <text x="485" y="161" text-anchor="middle" font-weight="600">Application services</text>
+      <text x="485" y="179" text-anchor="middle" font-size="12">validation, dry-run plans, bounded bulk work</text>
+      <rect x="280" y="204" width="410" height="48" rx="8" fill="#fef9c3" stroke="#a16207"/>
+      <text x="485" y="225" text-anchor="middle" font-weight="600">Domain models</text>
+      <text x="485" y="243" text-anchor="middle" font-size="12">column values, templates, report maths</text>
+      <rect x="280" y="268" width="410" height="48" rx="8" fill="#fae8ff" stroke="#86198f"/>
+      <text x="485" y="289" text-anchor="middle" font-weight="600">monday port and GraphQL adapter</text>
+      <text x="485" y="307" text-anchor="middle" font-size="12">typed errors, read-only retries, size limits</text>
+    </g>
+    <text x="485" y="345" text-anchor="middle" font-size="12" fill="#475569">Logs go to stderr. stdout is reserved for the protocol.</text>
+
+    <rect x="790" y="140" width="140" height="120" rx="12" fill="#ffe4e6" stroke="#be123c" stroke-width="2"/>
+    <text x="860" y="190" text-anchor="middle" font-weight="700">monday.com</text>
+    <text x="860" y="212" text-anchor="middle" font-size="13">GraphQL API</text>
+    <text x="860" y="232" text-anchor="middle" font-size="13">(HTTPS only)</text>
+
+    <path d="M180 200H248" stroke="#475569" stroke-width="2.5" marker-start="url(#a)" marker-end="url(#a)" fill="none"/>
+    <text x="214" y="190" text-anchor="middle" font-size="11" fill="#334155">stdio</text>
+    <text x="214" y="222" text-anchor="middle" font-size="11" fill="#334155">or HTTP</text>
+    <path d="M722 200H788" stroke="#475569" stroke-width="2.5" marker-start="url(#a)" marker-end="url(#a)" fill="none"/>
+  </g>
+</svg>

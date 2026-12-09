@@ -21,6 +21,7 @@ FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c
 
 LABEL org.opencontainers.image.title="Monday.com MCP Server" \
       org.opencontainers.image.description="Go MCP server for monday.com" \
+      io.modelcontextprotocol.server.name="io.github.jersonmartinez/mcp-monday-projects" \
       org.opencontainers.image.source="https://github.com/jersonmartinez/mcp-monday-projects"
 
 COPY --from=builder /out/mcp-monday-projects /mcp-monday-projects

@@ -1,0 +1,18 @@
+# mcp-monday-projects
+
+> Docker-first MCP server for monday.com written in Go. Typed tools for workspaces, boards, groups, columns, items, bulk operations, updates, reports and templates. Writes are validated, dry-run first for bulk, and gated by access level and allowlists.
+
+## Docs
+- [README](https://github.com/jersonmartinez/mcp-monday-projects/blob/main/README.md): overview, install, configuration table
+- [Tools](https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/TOOLS.md): generated tool reference
+- [Workflows](https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/WORKFLOWS.md): safe write recipes and approval boundaries
+- [Security model](https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/SECURITY_MODEL.md): layers and least privilege
+- [Capabilities](https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/CAPABILITIES.md): access levels, profiles, allowlists
+- [Deployment](https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/DEPLOYMENT.md): image pinning, hardening, HTTP
+- [LLM guide](https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/LLM_GUIDE.md): conventions for models
+
+## Rules for agents
+- Call tools for live data; never invent IDs.
+- Run get_board_schema before writing.
+- Bulk tools default to dry_run: true; show the plan and get approval before applying.
+- Never raise the access level or pass confirm: true without the owner's instruction.

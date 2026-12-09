@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" role="img" aria-labelledby="t d">
+  <title id="t">Permission layers</title>
+  <desc id="d">Nested rings of control from outside to inside: the monday token, access level, tool profile and write allowlist, workspace and board allowlists, then per-call dry run and confirm.</desc>
+  <rect width="960" height="360" rx="16" fill="#f8fafc"/>
+  <g font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" fill="#0f172a">
+    <rect x="30" y="25" width="520" height="310" rx="18" fill="#e0e7ff" stroke="#4338ca" stroke-width="2"/>
+    <rect x="60" y="75" width="460" height="235" rx="16" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+    <rect x="90" y="125" width="400" height="160" rx="14" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+    <rect x="120" y="175" width="340" height="85" rx="12" fill="#fef9c3" stroke="#a16207" stroke-width="2"/>
+    <g font-size="14" font-weight="700">
+      <text x="48" y="52">1. monday token (what the account may do)</text>
+      <text x="78" y="102">2. MCP_ACCESS_LEVEL: read / write / full</text>
+      <text x="108" y="152">3. Tool profile + MCP_WRITE_TOOL_ALLOWLIST</text>
+      <text x="138" y="200">4. Workspace and board allowlists</text>
+    </g>
+    <text x="138" y="226" font-size="13" font-weight="700">5. Per call: dry_run and confirm</text>
+    <text x="138" y="246" font-size="12">Bulk is capped at 50 rows, all-or-nothing</text>
+    <g font-size="14">
+      <text x="590" y="70" font-weight="700">Reading the diagram</text>
+      <text x="590" y="102">A call must pass every ring, outside in.</text>
+      <text x="590" y="130">A tool hidden by a ring does not exist for</text>
+      <text x="590" y="150">the model, so it cannot be called by mistake.</text>
+      <text x="590" y="190">Use the smallest access level that does the</text>
+      <text x="590" y="210">job, and give the token only the monday</text>
+      <text x="590" y="230">permissions you intend to exercise.</text>
+    </g>
+  </g>
+</svg>

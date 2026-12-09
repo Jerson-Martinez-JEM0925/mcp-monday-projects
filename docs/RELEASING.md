@@ -163,3 +163,37 @@ docker pull ghcr.io/jersonmartinez/mcp-monday-projects:X.Y.Z
 The first time a repository publishes a GHCR package, GitHub may create it as
 **private**. Open the package on GitHub → *Package settings* → *Change
 visibility* → *Public* if anonymous pulls are intended.
+
+## Reproducible release checklist
+
+Maintainers do not run these by hand; they are the checks a reviewer can repeat.
+
+1. The PR carries exactly one `release:*` label (`release:none` for docs, site and CI-only changes).
+2. After the release commit lands on `main`, `internal/mcpserver/server.go`, the newest `CHANGELOG.md` heading and tag `vX.Y.Z` agree. `release.yaml` fails otherwise.
+3. Verify the artifact: `docker pull ghcr.io/jersonmartinez/mcp-monday-projects:X.Y.Z` and compare the digest with the one in the GitHub release.
+4. Before publishing to the MCP Registry, set `version` and the image tag in `server.json` to `X.Y.Z` in a docs PR labelled `release:none`. `python3 scripts/check_server_json.py` checks internal consistency and warns when `server.json` lags the code.
+
+## Registry manifest
+
+`server.json` describes the OCI image for the [MCP Registry](https://modelcontextprotocol.io/). The
+image carries the `io.modelcontextprotocol.server.name` label that the registry
+uses to verify ownership. The manifest declares only the stdio transport and
+environment variables the server already reads.
+
+## GitHub Pages site
+
+The static site lives in `site/` (English at `/`, Spanish at `/es/`) and the
+diagrams in `docs/assets/`. `bash scripts/build_site.sh` assembles `_site/` and
+validates links, ids, alt text and language attributes without extra tooling.
+`.github/workflows/pages.yaml` builds on pull requests and deploys from `main`
+only when the repository variable `PAGES_ENABLED` is `true`.
+
+### Owner-only setup
+
+These steps need repository admin rights and are not done by any workflow:
+
+1. *Settings → Pages → Build and deployment → Source*: **GitHub Actions**.
+2. *Settings → Secrets and variables → Actions → Variables*: add `PAGES_ENABLED` = `true`.
+3. Optionally allow only `main` in the `github-pages` environment's deployment branches.
+4. For the registry: authenticate as the namespace owner and run the registry publisher with `server.json`. No credential is stored in this repository.
+5. Optionally add `Pages` to the required checks once it has run on `main`.

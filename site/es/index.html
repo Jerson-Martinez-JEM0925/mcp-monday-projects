@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monday MCP Server: herramientas seguras de monday.com para asistentes de IA</title>
+<meta name="description" content="Servidor MCP en Go, Docker-first, para monday.com con escrituras validadas, niveles de acceso y operaciones masivas con dry-run.">
+<link rel="alternate" hreflang="en" href="https://jersonmartinez.github.io/mcp-monday-projects/">
+<link rel="alternate" hreflang="es" href="https://jersonmartinez.github.io/mcp-monday-projects/es/">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+<header class="site"><div class="wrap">
+<a class="brand" href="#top">mcp-monday-projects</a>
+<nav aria-label="Primary"><ul><li><a href="#features">Funciones</a></li><li><a href="#install">Instalar</a></li><li><a href="#configure">Configurar</a></li><li><a href="#permissions">Permisos</a></li><li><a href="#workflows">Flujos</a></li><li><a href="#architecture">Arquitectura</a></li><li><a href="#releases">Versiones</a></li><li><a href="../" hreflang="en" lang="en">English</a></li></ul></nav>
+</div></header>
+<main id="main"><div class="wrap">
+<div class="hero" id="top">
+<h1>monday.com para asistentes de IA, con barandillas</h1>
+<p class="lead">Un servidor Model Context Protocol escrito en Go y pensado para Docker. Herramientas tipadas para tableros, items, updates y reportes. Cada escritura se valida, los cambios masivos se planifican antes de aplicarse y lo que el modelo puede tocar lo limita una configuración que tú controlas.</p>
+<a class="btn" href="#install">Empezar</a><a class="btn alt" href="https://github.com/jersonmartinez/mcp-monday-projects">Ver en GitHub</a>
+</div>
+<section id="features"><h2>Funciones</h2><div class="grid"><div class="card"><h3>Herramientas tipadas</h3><p>120 herramientas (112 con el nivel de acceso por defecto) para workspaces, tableros, grupos, columnas, items, updates, etiquetas, reportes y plantillas.</p></div><div class="card"><h3>Escrituras validadas</h3><p>Valores amigables como "Done" o una fecha se comprueban contra el esquema real del tablero antes de cualquier mutación.</p></div><div class="card"><h3>Planificar y aplicar</h3><p>Las herramientas masivas se limitan a 50 filas, usan dry_run por defecto y validan todas las filas o ninguna.</p></div><div class="card"><h3>Mínimo privilegio</h3><p>Niveles de acceso, perfiles, listas de escritura y alcance por workspace limitan lo que un modelo puede hacer.</p></div><div class="card"><h3>Docker primero</h3><p>Imagen multi-arquitectura en GHCR. stdio por defecto y Streamable HTTP opcional con autenticación bearer.</p></div><div class="card"><h3>Autodescriptivo</h3><p>list_tool_catalog y search_tools permiten descubrir herramientas y su modo de lectura o escritura.</p></div></div></section>
+<section id="install"><h2>Instalar</h2><p>Necesitas Docker y un token de API de monday.com. Guarda el token en un archivo .env local que nunca se versiona.</p>
+<pre><code>git clone https://github.com/jersonmartinez/mcp-monday-projects.git
+cd mcp-monday-projects
+cp .env.example .env   # set MONDAY_API_TOKEN
+make validate
+make run</code></pre>
+<p>Después agrega el servidor a tu cliente MCP. Sustituye X.Y.Z por una versión publicada.</p>
+<pre><code>{
+  "mcpServers": {
+    "monday": {
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "--env-file", "/absolute/path/to/.env",
+               "ghcr.io/jersonmartinez/mcp-monday-projects:X.Y.Z"]
+    }
+  }
+}</code></pre></section>
+<section id="configure"><h2>Configurar</h2><p>Los ajustes más útiles. La tabla completa está en el README.</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Variable</th><th scope="col">Propósito</th></tr></thead><tbody><tr><td><code>MONDAY_API_TOKEN</code></td><td>Obligatoria. Token de API de monday.com.</td></tr><tr><td><code>MCP_ACCESS_LEVEL</code></td><td>read, write (por defecto) o full. Solo full expone borrados permanentes.</td></tr><tr><td><code>MONDAY_WORKSPACE_ID</code></td><td>Limita cada llamada a un workspace.</td></tr><tr><td><code>MONDAY_WRITE_BOARD_ALLOWLIST</code></td><td>Tableros que se pueden modificar.</td></tr><tr><td><code>MCP_WRITE_TOOL_ALLOWLIST</code></td><td>Lista exacta de herramientas de escritura expuestas.</td></tr><tr><td><code>MCP_TRANSPORT</code></td><td>stdio (por defecto) o streamable-http.</td></tr></tbody></table></div></section>
+<section id="permissions"><h2>Permisos y aprobaciones</h2><p>Una llamada atraviesa cinco capas, de fuera hacia dentro. Empieza con el nivel de acceso más bajo que resuelva la tarea.</p>
+<figure><img src="../assets/permission-layers.svg" alt="Capas de permisos desde el token de monday hasta la confirmación por llamada." width="960" height="360"><figcaption>Capas de permisos desde el token de monday hasta la confirmación por llamada.</figcaption></figure>
+<p class="note">Un agente no debe subir el nivel de acceso, ampliar una lista ni pasar confirm: true por su cuenta. Esas decisiones son de quien administra el tablero.</p></section>
+<section id="workflows"><h2>Flujo seguro</h2><p>Descubre el esquema, valida, planifica con dry_run, pide aprobación a una persona, aplica y verifica.</p>
+<figure><img src="../assets/safe-write-workflow.svg" alt="Flujo de escritura segura en cinco pasos." width="960" height="260"><figcaption>Flujo de escritura segura en cinco pasos.</figcaption></figure></section>
+<section id="architecture"><h2>Arquitectura</h2><p>Las dependencias apuntan hacia dentro. La capa de protocolo nunca construye GraphQL.</p>
+<figure><img src="../assets/architecture.svg" alt="Cliente MCP, capas del servidor y la API de monday.com." width="960" height="400"><figcaption>Cliente MCP, capas del servidor y la API de monday.com.</figcaption></figure></section>
+<section id="releases"><h2>Versiones</h2><p>Las versiones se publican automáticamente cuando se fusiona un pull request. Fija una versión exacta o un digest en lo que importe.</p>
+<pre><code>docker pull ghcr.io/jersonmartinez/mcp-monday-projects:X.Y.Z</code></pre>
+<h3>Documentación</h3><ul><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/README.es.md">README (ES)</a></li><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/es/WORKFLOWS.md">Flujos</a></li><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/es/SECURITY_MODEL.md">Modelo de seguridad</a></li><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/es/DEPLOYMENT.md">Despliegue</a></li><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/TOOLS.md">Referencia de herramientas</a></li><li><a href="https://github.com/jersonmartinez/mcp-monday-projects/blob/main/docs/LLM_GUIDE.md">Guía para LLM</a></li></ul></section>
+</div></main>
+<footer><div class="wrap"><p>Licencia MIT. Proyecto de código abierto independiente; no está afiliado a monday.com.</p></div></footer>
+</body>
+</html>

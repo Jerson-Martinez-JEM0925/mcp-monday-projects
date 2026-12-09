@@ -5,6 +5,8 @@
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8.svg?logo=go)](go.mod)
 [![Docker](https://img.shields.io/badge/Docker--first-2496ED.svg?logo=docker&logoColor=white)](Dockerfile)
 
+**English** · [Español](README.es.md) · [Project site](https://jersonmartinez.github.io/mcp-monday-projects/)
+
 A high-performance, Docker-first [Model Context Protocol](https://modelcontextprotocol.io/) server for monday.com, written in Go. It works with any MCP client that supports the stdio transport.
 
 ## Features
@@ -53,6 +55,16 @@ Only Docker and Docker Compose are required on the host. Go, tests, formatting, 
 | Reports | `board_flow_metrics`, `board_summary`, `board_progress_report`, `column_distribution`, `workload_report`, `overdue_items`, `stale_items`, `daily_standup`, `board_health_report`, `timeline_dependency_preview`, `subitems_status_rollup`, `export_board_markdown`, `export_board_csv`, `workspace_overview` |
 
 Full reference with modes and capabilities: [docs/TOOLS.md](docs/TOOLS.md).
+
+## Safe by design
+
+![Permission layers](docs/assets/permission-layers.svg)
+
+A call passes the monday token, the access level, the tool profile and
+allowlists, the workspace and board fences, and finally per-call `dry_run` and
+`confirm` gates. Start with `MCP_ACCESS_LEVEL=read` and add only what you need.
+See [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md) and
+[docs/WORKFLOWS.md](docs/WORKFLOWS.md).
 
 ## Configuration
 
@@ -110,7 +122,9 @@ MCP tools → application services → domain models → monday port → GraphQL
 | `internal/monday` | GraphQL adapter: queries, JSON encoding, typed errors, read-only retries, circuit breakers, limits |
 | `internal/config` | Validated environment configuration |
 
-The protocol layer never builds GraphQL. Decisions are recorded in [docs/adr](docs/adr/README.md).
+The protocol layer never builds GraphQL.
+
+![Architecture: MCP client, server layers and the monday.com API](docs/assets/architecture.svg) Decisions are recorded in [docs/adr](docs/adr/README.md).
 
 ## Make targets
 
@@ -143,6 +157,11 @@ requires Go 1.27 or later.
 | Document | Content |
 |---|---|
 | [docs/SETUP.md](docs/SETUP.md) | Token, versioning, MCP client configuration, validation |
+| [docs/WORKFLOWS.md](docs/WORKFLOWS.md) | Safe board, item and project recipes and approval boundaries |
+| [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md) | Permission layers, least privilege, secrets, HTTP hardening |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Image pinning, hardened container flags, Streamable HTTP, rollback |
+| [docs/LLM_GUIDE.md](docs/LLM_GUIDE.md) | Conventions for models and agent builders |
+| [docs/es](docs/es/README.md) | Spanish documentation |
 | [docs/USAGE.md](docs/USAGE.md) | Task-oriented guide: find, read, write, bulk, reports, templates |
 | [docs/UPDATE_FORMATTING.md](docs/UPDATE_FORMATTING.md) | Monday update HTML formatting, sanitization and verification |
 | [docs/TOOLS.md](docs/TOOLS.md) | Generated tool reference, conventions, examples, prompts |

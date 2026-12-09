@@ -74,5 +74,9 @@ jobs:
         run: npx --yes markdownlint-cli2@0.18.1
       - name: Relative doc links
         run: python3 scripts/check_doc_links.py
+      - name: Registry manifest
+        run: python3 scripts/check_server_json.py
+      - name: Site build and check
+        run: bash scripts/build_site.sh _site
       - name: automated release unit tests
         run: python3 -m unittest scripts/test_automated_release.py
